@@ -126,6 +126,9 @@
   .tools button { font-size: 12px; padding: 5px 9px; }
   .tools label { font-size: 12px; padding: 5px 9px; border: 1px dashed var(--border); border-radius: 9px; cursor: pointer; }
   .tools input[type=file] { display: none; }
+  .summary-fallback { margin: 0 12px 10px; display: grid; gap: 6px; }
+  .summary-fallback[hidden] { display: none; }
+  .summary-fallback textarea { width: 100%; min-height: 150px; font: 11px/1.5 ui-monospace, Consolas, monospace; color: inherit; background: rgba(127,127,127,.10); border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
   .foot { color: var(--muted); font-size: 10px; padding: 0 12px 10px; }
   .toast { position: sticky; bottom: 0; margin: 6px auto 0; max-width: 92%; text-align: center; font-size: 11px; padding: 5px 8px; border-radius: 8px; background: var(--primary); color: #fff; display: none; }
   .toast.show { display: block; }
@@ -200,7 +203,11 @@
     <label for="file-input">导入 JSON</label>
     <input id="file-input" type="file" accept=".json,application/json" />
     <button id="export-btn">导出 JSON</button>
+    <button id="summary-btn">复制日报摘要</button>
     <button id="reset-btn">恢复演示数据</button>
+  </div>
+  <div class="summary-fallback" id="summary-fallback" hidden>
+    <textarea id="summary-text" readonly aria-label="日报摘要文本"></textarea>
   </div>
   <div class="foot">自带演示数据，不包含任何私人任务信息；导入的数据只保存在本机浏览器 localStorage，不会上传。卡片完成度与原因是复盘估算。</div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -211,7 +218,6 @@
   const STORAGE_KEY = 'orca-toyota-retrospective-v1';
 
   const DEMO = {
-    counts: { total_cards: 12, stalled: 4, active: 1, done: 7, avg_score: 6.6 },
     cards: [
       { id: 1, title: '搭建晨间简报自动化', date: 'D-12', status: 'done', bucket: 'done', score: 9, source: 'demo', direct: '按时触发并送达摘要', indirect: '数据源分散在多个文件', root: '没有固定的收口视图', internal: '先定义四节模板再接入', external: '个别日志轮转导致空窗' },
       { id: 2, title: '把信息探针迁到云端', date: 'D-9', status: 'done', bucket: 'done', score: 8, source: 'demo', direct: '定时器在云端成功跑完', indirect: '本机内存吃紧且需常开机', root: '没有默认执行位置规则', internal: '同步脚本一次通过', external: '云端到 GitHub 网络不稳定', explain: { root: { text: '默认执行位置规则：事先约定「探针类、非私密重任务默认在云端跑，本机只留结果」，不用每次临时决定。', link: '直接『定时器在云端成功跑完』只是这次跑通；间接『本机内存吃紧且需常开机』说明本机本不该扛常驻任务；根本缺口 → 把默认位置写成一条规则放进任务模板。' } } },
@@ -310,6 +316,58 @@
   function chainText(c) {
     return '直接『' + c.direct + '』是表象；间接『' + c.indirect + '』在放大它；根本缺『' + c.root + '』，补上同类才不复犯。内部『' + c.internal + '』是可控做法；外部『' + c.external + '』是环境约束。';
   }
+  function computeCounts(cards) {
+    const list = Array.isArray(cards) ? cards : [];
+    const count = function (b) { return list.filter(function (c) { return c.bucket === b; }).length; };
+    const sum = list.reduce(function (s, c) { return s + (Number(c.score) || 0); }, 0);
+    return {
+      total_cards: list.length,
+      stalled: count('stalled'),
+      active: count('active'),
+      done: count('done'),
+      avg_score: list.length ? Number((sum / list.length).toFixed(1)) : 0
+    };
+  }
+  function isoDay(d) {
+    const pad = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function stallDays(dateStr, now) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || '').trim());
+    if (!m) return '';
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    if (d.getFullYear() !== Number(m[1]) || d.getMonth() !== Number(m[2]) - 1 || d.getDate() !== Number(m[3])) return '';
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return '停滞 ' + Math.max(0, Math.round((today - d) / 86400000)) + ' 天';
+  }
+  function buildSummary(st, now) {
+    const s = st || {};
+    const cards = Array.isArray(s.cards) ? s.cards : [];
+    const counts = s.counts || computeCounts(cards);
+    const day = now || new Date();
+    const stalled = cards.filter(function (c) { return c.bucket === 'stalled'; });
+    const lines = [
+      isoDay(day) + ' 丰田复盘看板日报摘要',
+      '',
+      '统计：总卡数 ' + counts.total_cards + ' / 停滞 ' + counts.stalled + ' / 进行中 ' + counts.active + ' / 完成 ' + counts.done + ' / 均分 ' + Number(counts.avg_score).toFixed(1),
+      '',
+      '停滞卡（' + stalled.length + '）：'
+    ];
+    if (!stalled.length) lines.push('- 无');
+    stalled.slice(0, 10).forEach(function (c, i) {
+      const days = stallDays(c.date, day);
+      lines.push((i + 1) + '. ' + c.title + '｜完成度 ' + c.score + '/10｜date ' + (c.date || '无日期') + (days ? '（' + days + '）' : '') + '｜来源 ' + (c.source || '—'));
+    });
+    if (stalled.length > 10) lines.push('（另有 ' + (stalled.length - 10) + ' 张未列出）');
+    return lines.join('\n');
+  }
+  function parseImport(text) {
+    let data;
+    try { data = JSON.parse(String(text)); } catch (_) { throw new Error('不是有效的 JSON'); }
+    const cards = Array.isArray(data) ? data : (data && Array.isArray(data.cards) ? data.cards : null);
+    if (!cards || !cards.length) throw new Error('需要包含至少一张卡片的 cards 数组');
+    return normalize(data);
+  }
   function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function fillExplain(box, c, key, label, defn, onClose) {
     box.textContent = '';
@@ -356,12 +414,13 @@
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return clone(DEMO);
+      if (!raw) return demoState();
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.cards)) return normalize(parsed);
     } catch (_) { /* fall back to demo */ }
-    return clone(DEMO);
+    return demoState();
   }
+  function demoState() { return normalize(clone(DEMO)); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function normalize(data) {
     const cards = (Array.isArray(data) ? data : data.cards || []).map(function (c, i) {
@@ -386,12 +445,8 @@
       return card;
     });
     const steps = Array.isArray(data.steps) && data.steps.length ? data.steps : DEMO.steps;
-    const stalled = cards.filter(function (c) { return c.bucket === 'stalled'; }).length;
-    const active = cards.filter(function (c) { return c.bucket === 'active'; }).length;
-    const done = cards.filter(function (c) { return c.bucket === 'done'; }).length;
-    const avg = cards.length ? (cards.reduce(function (s, c) { return s + c.score; }, 0) / cards.length).toFixed(1) : '0';
     return {
-      counts: { total_cards: cards.length, stalled: stalled, active: active, done: done, avg_score: Number(avg) },
+      counts: computeCounts(cards),
       cards: cards,
       steps: steps
     };
@@ -654,14 +709,15 @@
       const reader = new FileReader();
       reader.onload = function () {
         try {
-          const data = JSON.parse(String(reader.result));
-          state = normalize(data);
+          const next = parseImport(reader.result);
+          state = next;
           index = 0;
+          $('summary-fallback').hidden = true;
           saveState();
           renderAll();
           toast('已导入 ' + state.cards.length + ' 张卡片（仅保存在本机）。');
         } catch (err) {
-          toast('导入失败：不是有效的 JSON。');
+          toast('导入失败：' + (err && err.message ? err.message : '无法读取文件'));
         }
         e.target.value = '';
       };
@@ -671,18 +727,41 @@
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'kanban_data.json';
+      a.download = 'toyota-kanban-export-' + isoDay(new Date()) + '.json';
       a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
     });
+    $('summary-btn').addEventListener('click', function () {
+      const text = buildSummary(state, new Date());
+      const ta = $('summary-text');
+      ta.value = text;
+      const manual = function () {
+        $('summary-fallback').hidden = false;
+        ta.focus(); ta.select();
+        toast('剪贴板不可用：摘要已显示，可手动复制。');
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          toast('日报摘要已复制到剪贴板。');
+        }, manual);
+      } else manual();
+    });
     $('reset-btn').addEventListener('click', function () {
-      state = clone(DEMO); index = 0; filter = 'all';
+      state = demoState(); index = 0; filter = 'all';
+      $('summary-fallback').hidden = true;
       try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
       updateChips(); renderAll();
       toast('已恢复演示数据。');
     });
 
     renderAll();
+  }
+  if (typeof window !== 'undefined') {
+    window.__toyotaKanban = {
+      computeCounts: computeCounts, normalize: normalize, normExplain: normExplain,
+      glossaryHits: glossaryHits, rootHint: rootHint, buildSummary: buildSummary,
+      parseImport: parseImport, demoState: demoState
+    };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

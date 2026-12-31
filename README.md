@@ -11,7 +11,9 @@
 - **丰田看板**：停滞 / 进行中 / 已完成三条泳道，点卡片跳到上方卡片查看。
 - **筛选**：全部 / 停滞 / 进行中 / 已完成。
 - **元认知四步**：先写下来 → 最小可验证实验 → 同侪挑错/无责复盘 → 改流程而非只改结果。
-- **本地 JSON 导入导出**：插件只自带演示数据，不包含任何私人信息；导入的数据仅保存在本机浏览器 `localStorage`，不会上传。
+- **KPI 动态统计**：任务数 / 停滞 / 完成 / 均分（以及三泳道计数）都由当前卡片现算，导入或恢复演示数据后自动更新，不再手写计数。
+- **复制日报摘要**：点「复制日报摘要」在本地生成给早报/晚报用的纯文本（ISO 日期、统计、停滞卡清单含标题/完成度/date/来源；`date` 是 `YYYY-MM-DD` 时附带停滞天数，其他写法原样输出），写入剪贴板；剪贴板不可用时在面板内显示文本供手动复制。不联网。
+- **本地 JSON 导入导出**：插件只自带演示数据，不包含任何私人信息；导入的数据仅保存在本机浏览器 `localStorage`，不会上传。导入会校验（必须含至少一张卡的 `cards` 数组），失败给出可读提示且保留当前数据；导出文件名带日期 `toyota-kanban-export-YYYY-MM-DD.json`。
 
 ## 安装
 
@@ -63,7 +65,11 @@ orca plugin open hydn-rgb.toyota-retrospective --panel toyota-retrospective
 }
 ```
 
-`bucket` 取 `stalled` / `active` / `done`，`score` 为 1–10；也支持直接导入卡片数组；`steps` 可省略（使用内置默认）。导出的 JSON 可再导回。
+`bucket` 取 `stalled` / `active` / `done`，`score` 为 1–10；也支持直接导入卡片数组；`steps` 可省略（使用内置默认）。导入后可再导出；导出 JSON 里的 `counts` 按卡片重新计算，旧文件里带的手写 `counts` 会被忽略。导入非法 JSON 或缺少 `cards` 时只提示、不改动当前数据。
+
+### 日报摘要格式
+
+「复制日报摘要」生成固定的纯文本，首行是 ISO 日期（如 `2026-12-31`），第二段是 `总卡数 / 停滞 / 进行中 / 完成 / 均分`（与 KPI 同源），然后是停滞卡清单（最多 10 张，不足全列）：`序号. 标题｜完成度 x/10｜date …｜来源 …`；`date` 为 ISO 日期时显示 `（停滞 N 天）`。
 
 ### 可选字段 `explain`
 
@@ -81,6 +87,8 @@ orca plugin validate .
 orca plugin test . --json
 orca plugin dev watch . --check --shot .orca/shots --json
 ```
+
+`orca plugin test` 会跑 `tests/panel.test.mjs`（node:test）：覆盖 `computeCounts` / `normalize`（演示 KPI 12/4/6/6.4、陈旧 `counts` 被重算、`explain` 往返不丢）、`normExplain`、日报摘要内容与导入校验、面板无网络调用。
 
 ## License
 
