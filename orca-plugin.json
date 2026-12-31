@@ -1,0 +1,40 @@
+{
+  "manifestVersion": 2,
+  "id": "toyota-retrospective",
+  "name": "Toyota Retrospective",
+  "version": "0.1.0",
+  "description": "A Toyota production-line style retrospective board: swipeable task cards scored 1-10 with five-whys style causes, kanban lanes, and a metacognition playbook. Ships with demo data only; import your own JSON locally.",
+  "author": {
+    "name": "hydn-rgb",
+    "url": "https://github.com/hydn-rgb"
+  },
+  "repository": "https://github.com/hydn-rgb/orca-toyota-kanban",
+  "license": "MIT",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "Toyota Retrospective andon board with KPI counters and a swipeable task card showing completion score and five causes"
+  },
+  "screenshots": [
+    {
+      "path": "assets/screenshot.png",
+      "alt": "Swipeable retrospective card with completion score and direct, indirect, root, internal and external causes on the Toyota kanban board",
+      "caption": "Swipe task cards with completion score and five cause lines"
+    }
+  ],
+  "engines": {
+    "orca": ">=1.4.246"
+  },
+  "execution": "sandboxed-ui",
+  "pluginApi": 1,
+  "contributes": {
+    "panels": [
+      {
+        "id": "toyota-retrospective",
+        "title": "Toyota Retrospective",
+        "icon": "puzzle",
+        "entry": "panel/index.html"
+      }
+    ]
+  },
+  "capabilities": []
+}
