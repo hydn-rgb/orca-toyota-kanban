@@ -88,8 +88,18 @@
   .bar { height: 7px; border-radius: 99px; background: rgba(127,127,127,.22); flex: 1; overflow: hidden; }
   .bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--red), var(--amber) 55%, var(--green)); }
   .causes { display: grid; gap: 4px; font-size: 12px; }
-  .cause { display: grid; grid-template-columns: 46px 1fr; gap: 6px; align-items: start; }
+  .cause { display: grid; grid-template-columns: 46px 1fr auto; gap: 6px; align-items: start; }
   .cause b { color: var(--muted); font-weight: 600; font-size: 11px; padding-top: 1px; }
+  .qbtn { width: 20px; height: 20px; padding: 0; border-radius: 50%; font-size: 11px; line-height: 1; display: grid; place-items: center; color: var(--muted); }
+  .qbtn[aria-expanded="true"] { background: var(--primary); color: #fff; border-color: transparent; }
+  .explainbox { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: rgba(127,127,127,.10); font-size: 11px; line-height: 1.5; display: grid; gap: 5px; }
+  .explainbox[hidden] { display: none; }
+  .explainbox .ex-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .explainbox .ex-head strong { font-size: 11px; color: var(--muted); }
+  .explainbox .xbtn { padding: 0 6px; font-size: 12px; line-height: 1.4; }
+  .explainbox h4 { margin: 0; font-size: 10px; letter-spacing: .04em; color: var(--primary); }
+  .explainbox p { margin: 0; }
+  .explainbox .ex-def { color: var(--muted); }
   .card-foot { margin-top: auto; display: flex; justify-content: space-between; gap: 8px; align-items: center; color: var(--muted); font-size: 11px; }
   .nav { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; }
   .nav .dots { display: flex; gap: 4px; align-items: center; flex: 1; justify-content: center; flex-wrap: wrap; }
@@ -204,7 +214,7 @@
     counts: { total_cards: 12, stalled: 4, active: 1, done: 7, avg_score: 6.6 },
     cards: [
       { id: 1, title: '搭建晨间简报自动化', date: 'D-12', status: 'done', bucket: 'done', score: 9, source: 'demo', direct: '按时触发并送达摘要', indirect: '数据源分散在多个文件', root: '没有固定的收口视图', internal: '先定义四节模板再接入', external: '个别日志轮转导致空窗' },
-      { id: 2, title: '把信息探针迁到云端', date: 'D-9', status: 'done', bucket: 'done', score: 8, source: 'demo', direct: '定时器在云端成功跑完', indirect: '本机内存吃紧且需常开机', root: '没有默认执行位置规则', internal: '同步脚本一次通过', external: '云端到 GitHub 网络不稳定' },
+      { id: 2, title: '把信息探针迁到云端', date: 'D-9', status: 'done', bucket: 'done', score: 8, source: 'demo', direct: '定时器在云端成功跑完', indirect: '本机内存吃紧且需常开机', root: '没有默认执行位置规则', internal: '同步脚本一次通过', external: '云端到 GitHub 网络不稳定', explain: { root: { text: '默认执行位置规则：事先约定「探针类、非私密重任务默认在云端跑，本机只留结果」，不用每次临时决定。', link: '直接『定时器在云端成功跑完』只是这次跑通；间接『本机内存吃紧且需常开机』说明本机本不该扛常驻任务；根本缺口 → 把默认位置写成一条规则放进任务模板。' } } },
       { id: 3, title: '手机端随时随地连接', date: 'D-8', status: 'active', bucket: 'active', score: 6, source: 'demo', direct: '后台通知与远程连接已通', indirect: '系统 VPN 槽位和推送注册受限', root: '缺少统一移动通道设计', internal: '先用 Relay 兜底再攻推送', external: '目标网络无法访问 FCM' },
       { id: 4, title: '旧文档与插件准入清理', date: 'D-7', status: 'stalled', bucket: 'stalled', score: 4, source: 'demo', direct: '清理到一半停在旧模板', indirect: '新旧两套索引并存', root: '没有退役标准', internal: '低估了引用面', external: '其他任务不断插队' },
       { id: 5, title: '多模型交叉评审试点', date: 'D-6', status: 'stalled', bucket: 'stalled', score: 3, source: 'demo', direct: '评审输出不完整就中止', indirect: '模型配额与上下文限制', root: '把评审当一次性对话', internal: '未设置验收断言', external: '某个模型静默改写输出' },
@@ -223,6 +233,116 @@
       { n: 4, title: '改流程而非只改结果（fix the system）', desc: '每个失败都回流成检查项、模板或自动化；下次不用靠记性，系统自己少踩同一个坑。' }
     ]
   };
+
+  const CAUSE_DEFS = [
+    ['direct', '直接', '表面发生了什么：最先能看到的失败现象，只写事实、不评价。'],
+    ['indirect', '间接', '放大或触发这个现象的因素：为什么这个现象会出现。'],
+    ['root', '根本', '系统性缺口：流程或机制里缺的那一环；补上它同类问题才不复犯。'],
+    ['internal', '内部', '我们自己可控的部分：已经做对的，或可以马上改的。'],
+    ['external', '外部', '环境约束：供应商、网络、平台规则等，只能适配、不能消灭。']
+  ];
+  const GLOSSARY = [
+    [['可复现', '基准'], '可复现基准', '同样的输入 + 环境 + 步骤，谁重跑都得到同样结果；两次测试才有同一把尺子可比较。'],
+    ['收口', '收口', '把散落的产出聚到一个固定出口（一份清单、一页看板或一个视图），方便确认与验收。'],
+    ['门禁', '门禁', '进入下一阶段前必须通过的自动或人工检查点，不通过就不放行。'],
+    ['泳道', '泳道', '看板上按状态分的列：停滞 / 进行中 / 已完成。'],
+    ['准入', '准入', '允许某个东西进入流程的门槛和条件，例如插件准入卡。'],
+    [['探针', 'probe'], '探针', '一次最小探测：向外部源发固定请求，看通不通、返回什么，用来验证假设。'],
+    ['mvp', 'MVP', '最小可行版本：只做能验证核心假设的最小实现，先跑通再完善。'],
+    ['验收', '验收', '事先写好的通过标准；做完逐条比对，全过才算完成。'],
+    ['口径', '口径', '数据怎么算、算哪段时间的定义；口径不同，数字就不可比。'],
+    ['编排', '编排', '把多个步骤、代理或服务按顺序或条件自动串起来。'],
+    ['台账', '台账', '持续记录任务、决策、产出的清单，防止事情只存在聊天里。'],
+    ['复盘', '复盘', '做完后回看过程，找可以改进的系统原因。'],
+    ['五因', '五因', '直接 / 间接 / 根本 / 内部 / 外部五个角度写原因。'],
+    ['item', 'Item', 'Orca 里可跟踪的工作项，带状态、负责人和验收标准。'],
+    ['上下文', '上下文', '模型一次请求里能看到的全部文字；太长会挤掉关键信息。'],
+    ['压缩', '压缩', '把长对话压成结构化摘要，只保留结论和下一动作。'],
+    ['回滚', '回滚', '出问题时切回上一个可用版本的动作。'],
+    ['幂等', '幂等', '同一操作重复执行多次，结果与执行一次相同。'],
+    ['快照', '快照', '某一时刻数据的静态副本，不是实时的。'],
+    [['死名单', '死信'], '死名单', '明确抓不到或已失效的信源 / 任务，如实列出，不假装有。'],
+    ['信源', '信源', '信息来源的来源，按可信度分级。'],
+    ['置信度', '置信度', '对一个来源或结果可信程度的 0-100 估计。'],
+    ['元认知', '元认知', '对自己怎么想、怎么做的方法层面的反思。'],
+    ['自働化', '自働化', '丰田做法：发现问题立刻停下并拉响安灯，不把次品传下去。'],
+    ['安灯', '安灯', '状态灯：红 = 停滞，黄 = 进行中，绿 = 已完成。'],
+    [['改善', 'kaizen'], '改善', '持续小步改进：每次复盘都回流成检查项、模板或自动化。'],
+    ['委派', '委派', '把任务交给 worker 或其他代理执行。'],
+    ['兜底', '兜底', '主路径失败时能接住的备选方案（如备用通道、默认值）。'],
+    ['限流', '限流', '服务方对单位时间请求数的限制，超了会被拒绝或等待。'],
+    [['波动', '差异'], '波动/差异', '同一条件下结果不完全一致；基准测试要带重试与容忍范围。']
+  ];
+  const ROOT_HINTS = [
+    ['基准', '把「题目 + 环境 + 评分脚本 + 版本号」冻成一套基准包，每次跑完自动对比，结果才可比。'],
+    ['门禁', '把这次漏掉的检查写成发布前必过的门禁（脚本或清单），不过不放行。'],
+    ['默认', '定一条默认规则写进模板或脚本，下次不用再临时选择。'],
+    ['标准', '先写下「什么样算完成 / 退役」的判定标准，再动手。'],
+    ['索引', '只留一套索引，旧入口统一指向它，避免新旧两套并存。'],
+    ['版本', '给数据 schema 定版本号，并配一个迁移脚本。'],
+    ['预案', '准备离线安装包 + 校验脚本作为默认预案，不依赖现场网络。'],
+    ['收口', '定义一个固定收口视图（一页清单或看板），所有入口都指向它。'],
+    ['通道', '把目标通道画成一页方案（入口 / 兜底 / 失败提示）再动手实现。'],
+    ['待办', '把决策挂成带负责人 + 截止日的待办，不留在聊天里。'],
+    ['对话', '把一次性对话改成有验收断言的固定检查流程。'],
+    ['记录', '把结果落到固定台账或文档，不依赖记忆。'],
+    ['验收', '先写验收清单再开工，做完逐条勾。']
+  ];
+
+  function glossaryHits(text) {
+    const low = String(text || '').toLowerCase();
+    const out = [];
+    for (let i = 0; i < GLOSSARY.length && out.length < 3; i++) {
+      const g = GLOSSARY[i];
+      const keys = Array.isArray(g[0]) ? g[0] : [g[0]];
+      for (let j = 0; j < keys.length; j++) {
+        if (low.indexOf(String(keys[j]).toLowerCase()) >= 0) { out.push([g[1], g[2]]); break; }
+      }
+    }
+    return out;
+  }
+  function rootHint(root) {
+    for (let i = 0; i < ROOT_HINTS.length; i++) {
+      if (String(root || '').indexOf(ROOT_HINTS[i][0]) >= 0) return ROOT_HINTS[i][1];
+    }
+    return '把根本原因改写成一条可执行的规则 / 模板 / 门禁，再设计一个最小实验验证它。';
+  }
+  function chainText(c) {
+    return '直接『' + c.direct + '』是表象；间接『' + c.indirect + '』在放大它；根本缺『' + c.root + '』，补上同类才不复犯。内部『' + c.internal + '』是可控做法；外部『' + c.external + '』是环境约束。';
+  }
+  function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function fillExplain(box, c, key, label, defn, onClose) {
+    box.textContent = '';
+    const head = el('div', 'ex-head');
+    head.appendChild(el('strong', '', '解释 · ' + label));
+    const x = el('button', 'xbtn', '×'); x.type = 'button'; x.setAttribute('aria-label', '关闭解释'); x.addEventListener('click', onClose);
+    head.appendChild(x);
+    box.appendChild(head);
+    box.appendChild(el('p', 'ex-def', '这一条是什么：' + defn));
+    const custom = c.explain && c.explain[key];
+    if (custom != null) {
+      const text = typeof custom === 'string' ? custom : custom.text;
+      box.appendChild(el('h4', '', '术语与解释'));
+      box.appendChild(el('p', '', text));
+      const link = typeof custom === 'object' ? custom.link : '';
+      if (link) { box.appendChild(el('h4', '', '关联推理')); box.appendChild(el('p', '', link)); }
+      return;
+    }
+    let hits = glossaryHits((c[key] || '') + ' ' + (c.title || ''));
+    if (!hits.length) hits = glossaryHits([c.title, c.direct, c.indirect, c.root, c.internal, c.external].join(' '));
+    if (hits.length) {
+      box.appendChild(el('h4', '', '术语解释'));
+      hits.forEach(function (g) {
+        const p = el('p', 'ex-term');
+        p.appendChild(el('b', '', g[0] + '：'));
+        p.appendChild(document.createTextNode(g[1]));
+        box.appendChild(p);
+      });
+    }
+    box.appendChild(el('h4', '', '关联推理'));
+    box.appendChild(el('p', '', chainText(c)));
+    box.appendChild(el('p', '', '头脑风暴方向：' + rootHint(c.root)));
+  }
 
   let state = loadState();
   let filter = 'all';
@@ -247,7 +367,7 @@
     const cards = (Array.isArray(data) ? data : data.cards || []).map(function (c, i) {
       const status = c.status || c.bucket || 'stalled';
       const bucket = c.bucket || status;
-      return {
+      const card = {
         id: c.id != null ? c.id : i + 1,
         title: String(c.title || '未命名任务'),
         date: String(c.date || ''),
@@ -261,6 +381,9 @@
         internal: String(c.internal || '—'),
         external: String(c.external || '—')
       };
+      const ex = normExplain(c.explain);
+      if (ex) card.explain = ex;
+      return card;
     });
     const steps = Array.isArray(data.steps) && data.steps.length ? data.steps : DEMO.steps;
     const stalled = cards.filter(function (c) { return c.bucket === 'stalled'; }).length;
@@ -272,6 +395,18 @@
       cards: cards,
       steps: steps
     };
+  }
+  function normExplain(e) {
+    if (!e || typeof e !== 'object') return null;
+    const out = {};
+    CAUSE_DEFS.forEach(function (def) {
+      const v = e[def[0]];
+      if (typeof v === 'string' && v.trim()) out[def[0]] = v.trim();
+      else if (v && typeof v === 'object' && String(v.text || '').trim()) {
+        out[def[0]] = { text: String(v.text).trim(), link: v.link ? String(v.link).trim() : '' };
+      }
+    });
+    return Object.keys(out).length ? out : null;
   }
   function saveState() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
@@ -324,11 +459,32 @@
     scoreRow.appendChild(score); scoreRow.appendChild(bar);
 
     const causes = document.createElement('div'); causes.className = 'causes';
-    [['直接', c.direct, 'direct'], ['间接', c.indirect, 'indirect'], ['根本', c.root, 'root'], ['内部', c.internal, 'internal'], ['外部', c.external, 'external']].forEach(function (row) {
+    const explain = document.createElement('div'); explain.className = 'explainbox'; explain.hidden = true;
+    const qbtns = {};
+    let openKey = null;
+    function closeExplain() {
+      openKey = null;
+      explain.hidden = true;
+      explain.textContent = '';
+      Object.keys(qbtns).forEach(function (k) { qbtns[k].setAttribute('aria-expanded', 'false'); });
+    }
+    CAUSE_DEFS.forEach(function (row) {
+      const key = row[0];
       const div = document.createElement('div'); div.className = 'cause';
-      const b = document.createElement('b'); b.textContent = row[0];
-      const span = document.createElement('span'); span.textContent = row[1] || '—';
-      div.appendChild(b); div.appendChild(span); causes.appendChild(div);
+      const b = document.createElement('b'); b.textContent = row[1];
+      const span = document.createElement('span'); span.textContent = c[key] || '—';
+      const q = document.createElement('button'); q.type = 'button'; q.className = 'qbtn'; q.textContent = '?';
+      q.setAttribute('aria-label', '解释' + row[1] + '原因'); q.setAttribute('aria-expanded', 'false');
+      q.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (openKey === key) { closeExplain(); return; }
+        openKey = key;
+        Object.keys(qbtns).forEach(function (k) { qbtns[k].setAttribute('aria-expanded', k === key ? 'true' : 'false'); });
+        fillExplain(explain, c, key, row[1], row[2], closeExplain);
+        explain.hidden = false;
+      });
+      qbtns[key] = q;
+      div.appendChild(b); div.appendChild(span); div.appendChild(q); causes.appendChild(div);
     });
 
     const foot = document.createElement('div'); foot.className = 'card-foot';
@@ -336,7 +492,7 @@
     const idTag = document.createElement('span'); idTag.textContent = '#' + c.id;
     foot.appendChild(pos); foot.appendChild(idTag);
 
-    card.appendChild(top); card.appendChild(meta); card.appendChild(scoreRow); card.appendChild(causes); card.appendChild(foot);
+    card.appendChild(top); card.appendChild(meta); card.appendChild(scoreRow); card.appendChild(causes); card.appendChild(explain); card.appendChild(foot);
     return card;
   }
 

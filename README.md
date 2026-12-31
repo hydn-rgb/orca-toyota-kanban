@@ -7,6 +7,7 @@
 ## 功能
 
 - **左右滑动小卡片**：拖动、点“上一张/下一张”、点圆点，或聚焦后按 `←` / `→`；每张卡显示任务、状态、完成度 1–10、五因和来源。
+- **「?」解释区（v0.1.1）**：五因每行末尾有小问号按钮，点开在卡片内展开解释区：这条是什么（五因层级说明）+ 术语解释（内置词表本地匹配，不联网）+ 关联推理（把五因串成一条链并给头脑风暴方向）。如果你在导入的 JSON 里为某条原因自带 `explain`，则优先展示你写的那段解释。
 - **丰田看板**：停滞 / 进行中 / 已完成三条泳道，点卡片跳到上方卡片查看。
 - **筛选**：全部 / 停滞 / 进行中 / 已完成。
 - **元认知四步**：先写下来 → 最小可验证实验 → 同侪挑错/无责复盘 → 改流程而非只改结果。
@@ -49,7 +50,11 @@ orca plugin open hydn-rgb.toyota-retrospective --panel toyota-retrospective
       "indirect": "间接原因",
       "root": "根本原因",
       "internal": "内部原因",
-      "external": "外部原因"
+      "external": "外部原因",
+      "explain": {
+        "root": "这条根本原因的通俗解释（可选）",
+        "direct": { "text": "术语解释正文", "link": "关联推理 / 头脑风暴方向（可选）" }
+      }
     }
   ],
   "steps": [
@@ -59,6 +64,10 @@ orca plugin open hydn-rgb.toyota-retrospective --panel toyota-retrospective
 ```
 
 `bucket` 取 `stalled` / `active` / `done`，`score` 为 1–10；也支持直接导入卡片数组；`steps` 可省略（使用内置默认）。导出的 JSON 可再导回。
+
+### 可选字段 `explain`
+
+每张卡可以为五因任意一条（`direct` / `indirect` / `root` / `internal` / `external`）自带解释，值是字符串，或 `{ "text": "…", "link": "…" }`。有自带解释时，点「?」优先显示它（`link` 显示在“关联推理”段）；没带时走内置词表 + 五因链路自动生成。`explain` 随导入导出一并保留。
 
 ## 隐私与权限
 

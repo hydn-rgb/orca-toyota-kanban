@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "toyota-retrospective",
   "name": "Toyota Retrospective",
-  "version": "0.1.0",
-  "description": "A Toyota production-line style retrospective board: swipeable task cards scored 1-10 with five-whys style causes, kanban lanes, and a metacognition playbook. Ships with demo data only; import your own JSON locally.",
+  "version": "0.1.1",
+  "description": "A Toyota production-line style retrospective board: swipeable task cards scored 1-10 with five-whys style causes (tap ? on any cause for a plain-language explanation and cross-cause reasoning), kanban lanes, and a metacognition playbook. Ships with demo data only; import your own JSON locally.",
   "author": {
     "name": "hydn-rgb",
     "url": "https://github.com/hydn-rgb"
@@ -17,8 +17,8 @@
   "screenshots": [
     {
       "path": "assets/screenshot.png",
-      "alt": "Swipeable retrospective card with completion score and direct, indirect, root, internal and external causes on the Toyota kanban board",
-      "caption": "Swipe task cards with completion score and five cause lines"
+      "alt": "Retrospective card with score and five causes, each with a ? button; open explain box shows definition, glossary term and cross-cause reasoning chain",
+      "caption": "Swipe task cards with five cause lines; tap ? for a plain-language explanation and cross-cause reasoning"
     }
   ],
   "engines": {
